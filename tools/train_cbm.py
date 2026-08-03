@@ -27,7 +27,47 @@ DEFAULT_CFG = {
     "feat_dim": 256, "label_hidden": 128,
     "epochs_concept": 4, "epochs_label": 4,
     "batch_size": 256, "lr": 1e-3, "seed": 0,
+    # --- Round 2: hue-invariance for the task-relevant concepts ---
+    # Diagnosis: label head is perfect given correct concepts (intervention=1.0);
+    # residual worst-env error is dominated by shape (~0.75) / scale (~0.68)
+    # concept accuracy collapsing under hue-permuted environments, while
+    # object_hue is ~perfectly linearly decodable from the encoder features
+    # (probe 0.99). The encoder's shape/scale mapping is entangled with colour.
+    # Fix: during concept training, also predict shape+scale on a randomly
+    # hue-rotated copy of each image against the SAME shape/scale labels. A
+    # luminance-preserving hue rotation changes all three hue factors while
+    # leaving shape/scale/orientation geometry untouched, so this directly
+    # penalises hue-dependence of the shape/scale concepts (invariance loss).
+    "hue_aug": True,            # enable the hue-invariance consistency loss
+    "hue_aug_weight": 1.0,      # weight of the shape+scale invariance term
+    "hue_aug_concepts": ["shape", "scale"],  # task-relevant concepts to make hue-invariant
 }
+
+
+def _hue_rotation(x, rng):
+    """Apply an independent luminance-preserving hue rotation to each image.
+
+    x: (N,3,H,W) float in [0,1]. Returns a hue-rotated copy in [0,1]. Uses the
+    standard NTSC-luma hue-rotation matrix (Buzz), which rotates chroma about
+    the grey axis by a random angle per image -> colour changes, geometry does
+    not. This is exactly the nuisance the worst-env (hue-permute) test applies.
+    """
+    n = x.shape[0]
+    theta = torch.as_tensor(rng.uniform(0.0, 2.0 * np.pi, size=n),
+                            dtype=x.dtype, device=x.device)
+    U = torch.cos(theta); W = torch.sin(theta); one = torch.ones_like(U)
+    r0 = torch.stack([0.299 + 0.701 * U + 0.168 * W,
+                      0.587 - 0.587 * U + 0.330 * W,
+                      0.114 - 0.114 * U - 0.497 * W], dim=1)
+    r1 = torch.stack([0.299 - 0.299 * U - 0.328 * W,
+                      0.587 + 0.413 * U + 0.035 * W,
+                      0.114 - 0.114 * U + 0.292 * W], dim=1)
+    r2 = torch.stack([0.299 - 0.300 * U + 1.250 * W,
+                      0.587 - 0.588 * U - 1.050 * W,
+                      0.114 + 0.886 * U - 0.203 * W], dim=1)
+    M = torch.stack([r0, r1, r2], dim=1) * one[:, None, None]   # (N,3,3)
+    out = torch.einsum("nij,njhw->nihw", M, x)
+    return out.clamp(0.0, 1.0)
 
 
 def _batches(idx, bs, device, rng):
@@ -52,14 +92,29 @@ def train_sequential_cbm(train_idx, cfg=None, out_ckpt=None, device="cuda", log=
     # ---- Phase 1: image -> concepts ----------------------------------------
     opt = torch.optim.Adam(list(model.encoder.parameters()) +
                            list(model.concept_heads.parameters()), lr=cfg["lr"])
+    hue_aug = bool(cfg.get("hue_aug", False))
+    hue_w = float(cfg.get("hue_aug_weight", 1.0))
+    inv_concepts = list(cfg.get("hue_aug_concepts", ["shape", "scale"]))
     for ep in range(cfg["epochs_concept"]):
-        model.train(); tot = 0.0; nb = 0
+        model.train(); tot = 0.0; inv_tot = 0.0; nb = 0
         for x, fac, _ in _batches(train_idx, cfg["batch_size"], device, rng):
             logits = model.concept_logits(x)
+            # Standard multi-task concept loss on the original (colour-correct) image.
             loss = sum(ce(logits[n], fac[:, T.FACTOR_INDEX[n]]) for n in CONCEPT_ORDER)
+            if hue_aug:
+                # Hue-invariance: predict the task-relevant concepts on a randomly
+                # hue-rotated copy against the SAME labels. Geometry (shape/scale)
+                # is unchanged by the rotation, so this term is minimised only when
+                # the shape/scale concepts are invariant to object/floor/wall hue.
+                x_aug = _hue_rotation(x, rng)
+                logits_aug = model.concept_logits(x_aug)
+                inv = sum(ce(logits_aug[n], fac[:, T.FACTOR_INDEX[n]]) for n in inv_concepts)
+                loss = loss + hue_w * inv
+                inv_tot += float(inv)
             opt.zero_grad(); loss.backward(); opt.step()
             tot += float(loss); nb += 1
-        log(f"[concept] epoch {ep+1}/{cfg['epochs_concept']} loss {tot/nb:.4f}")
+        log(f"[concept] epoch {ep+1}/{cfg['epochs_concept']} loss {tot/nb:.4f} "
+            f"inv {inv_tot/nb:.4f}")
     stats["concept_final_loss"] = tot / nb
 
     # ---- Phase 2: concepts -> label (freeze concept model) -----------------
