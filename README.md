@@ -15,6 +15,8 @@ roll back → update direction. A Concept Bottleneck Model (CBM) is the loop's
 > model, and prevents regressions — with the *next* step chosen by the current
 > evidence, not by a human-authored script.
 
+![Results: worst-case accuracy climbs each round (v1 and v2); v2's seven gates baseline→final](assets/results.png)
+
 ---
 
 ## We solve this with a Loop-Engineering flow
@@ -137,8 +139,12 @@ loop-*.md      loop-engineering control-plane files (budget / run-log / constrai
 .claude/commands/round.md   the /round runbook that `/loop` drives
 ```
 
-*The v2 benchmark's hidden generator/verifier are intentionally kept out of the
-Maker's worktree (blind evaluation) and are not tracked here.*
+The v2 benchmark's generator + grader (`protected/build_biased_v2.py`,
+`protected/verifier_v2.py`) are **withheld from the Maker's worktree during a run**
+(blind evaluation). Now that the run is complete they are documented and included
+here — see **[docs/HIDDEN_BENCHMARK.md](docs/HIDDEN_BENCHMARK.md)** for the full
+construction (the four biases, the non-separable target, the nine hidden
+environments, and the seven gates).
 
 ## Running a round
 

@@ -24,9 +24,3 @@ node_modules/
 package-lock.json
 
 # --- hidden benchmark v2 internals (answer key — never reaches Maker worktrees) ---
-protected/build_biased_v2.py
-protected/verifier_v2.py
-protected/benchmark_v2_manifest.json
-protected/_verify_candidate_v2.py
-protected/loop_driver_v2.py
-protected/metric_gate_v2.py
