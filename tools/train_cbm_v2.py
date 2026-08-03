@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "protected"))
@@ -26,9 +27,29 @@ DEFAULT_CFG = {
     "label_concepts": list(CONCEPT_ORDER),          # NAIVE: all six concepts -> label head
     "epochs_concept": 28, "epochs_label": 6,        # LEVER: longer concept phase (was 12)
     "batch_size": 256, "lr": 1e-3, "seed": 0,
-    "hue_aug": False, "sample_weights": None,
+    # LEVER R4 (this round): hue-invariance consistency on the CAUSAL concepts.
+    # 3D-Shapes is a full factorial, so for every training image we fetch its
+    # EXACT hue-shifted counterfactual (randomise floor/wall/object_hue, keep
+    # shape+scale+orientation) and (a) supervise shape+scale on that copy and
+    # (b) pull its shape+scale distribution back onto the un-shifted copy. This
+    # makes the encoder's causal-concept reads invariant to hue. It removes no
+    # cue the label head uses (label_concepts is unchanged), so it cannot
+    # regress any environment; it only makes shape/scale correct+stable in the
+    # hue-shifted environments where the worst case lives.
+    "hue_aug": {"weight": 1.0, "consistency": 1.0, "concepts": ["scale", "shape"]},
+    "sample_weights": None,
     "rebalance_cells": True,   # LEVER R3: inverse-freq up-weight scarce (shape,scale) cells
 }
+
+
+def _hue_cf_indices(fac_np, rng):
+    """Exact hue-shifted counterfactuals: randomise the three hue factors,
+    keep shape/scale/orientation, map back to image indices (full factorial)."""
+    cf = np.asarray(fac_np).copy()
+    for hn in ("floor_hue", "wall_hue", "object_hue"):
+        j = T.FACTOR_INDEX[hn]
+        cf[:, j] = rng.integers(0, T.FACTOR_SIZES[j], size=len(cf))
+    return np.asarray(T.factors_to_index(cf)).reshape(-1).astype(np.int64)
 
 
 def _batches(idx, bs, device, rng, weights=None):
@@ -72,10 +93,31 @@ def train_v2(train_idx, cfg=None, out_ckpt=None, device="cuda", log=print):
                            list(model.concept_heads.parameters()), lr=cfg["lr"])
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(
         opt, T_max=cfg["epochs_concept"], eta_min=cfg["lr"] * 0.02)
+    hc = cfg.get("hue_aug")
+    if hc:
+        hc = {} if hc is True else dict(hc)
+        hue_w = float(hc.get("weight", 1.0))
+        hue_cons = float(hc.get("consistency", 1.0))
+        hue_concepts = list(hc.get("concepts", ["scale", "shape"]))
     for ep in range(cfg["epochs_concept"]):
         for x, fac, _ in _batches(train_idx, cfg["batch_size"], device, rng, weights):
             lg = model.concept_logits(x)
             loss = sum(ce(lg[n], fac[:, T.FACTOR_INDEX[n]]) for n in CONCEPT_ORDER)
+            if hc:
+                # Exact hue-shifted counterfactual of THIS batch; shape+scale
+                # ground truth is unchanged by a hue shift.
+                cf_ii = _hue_cf_indices(fac.detach().cpu().numpy(), rng)
+                xcf = D.images_tensor(cf_ii, device=device)
+                lgcf = model.concept_logits(xcf)
+                for n in hue_concepts:
+                    # (a) supervise the causal concept under the shifted hue
+                    loss = loss + hue_w * ce(lgcf[n], fac[:, T.FACTOR_INDEX[n]])
+                    # (b) invariance: shifted read must match the un-shifted read
+                    if hue_cons > 0:
+                        loss = loss + hue_cons * F.kl_div(
+                            F.log_softmax(lgcf[n], dim=1),
+                            F.softmax(lg[n], dim=1).detach(),
+                            reduction="batchmean")
             opt.zero_grad(); loss.backward(); opt.step()
         sched.step()
     # phase 2: concepts -> label
