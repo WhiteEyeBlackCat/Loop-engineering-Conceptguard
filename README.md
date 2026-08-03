@@ -93,11 +93,25 @@ shortcuts*. The **Maker is told none of this**; the generator and grader are
 withheld from its worktree. Graded on a hidden environment suite against a
 multi-constraint objective (`objective_v2.yaml`).
 
-From only the aggregate scores, the blind Maker **rediscovered the structure on
-its own** (colour→label association, a colour→scale-concept leak found via its
-own hue-rotation intervention, an under-learned scale concept) and repaired it —
-driving the naive baseline's worst-case from 0.29 to ≥0.90 with every constraint
-satisfied, verified on the locked split.
+From only the aggregate scores (never the bias spec, never the environment
+names), the blind Maker **rediscovered the structure on its own** and repaired it
+one lever at a time, under seven tough gates and a strict "no environment may
+regress" rule that forces the *right order* of fixes:
+
+| Round | Maker's lever (self-chosen, blind) | decision | protected_worst |
+|---|---|---|---|
+| 0 | naive baseline | — | 0.29 |
+| 1 | strengthen the under-fit concept encoder | accept | 0.48 |
+| 2 | global concept up-weight | **reject** (didn't move worst-case; regressed a subgroup) | 0.48 |
+| 3 | up-weight a scarce subgroup it *discovered* was 4× under-sampled | accept | 0.63 |
+| 4 | hue-invariance consistency on the causal concepts | accept | 0.73 |
+| 5 | restrict the label head to the causal concepts (colour shortcut removed) | accept | **1.00** |
+
+Every one of the seven gates is satisfied and the champion scores **1.0 on the
+locked `test_final` split**. The key lesson the loop taught itself (via the
+Round-2 rejection): *you cannot remove the colour shortcut until the causal
+concepts are good enough to carry the label without it* — concepts first, shortcut
+last.
 
 ---
 
