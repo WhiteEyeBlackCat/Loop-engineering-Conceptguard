@@ -112,7 +112,7 @@ class CBMHandle:
 
     @staticmethod
     def load(path, device="cuda"):
-        ck = torch.load(path, map_location=device)
+        ck = torch.load(path, map_location=device, weights_only=False)
         m = SequentialCBM(feat_dim=ck["feat_dim"], label_input=ck["label_input"])
         m.load_state_dict(ck["state_dict"])
         return CBMHandle(m, device=device)
