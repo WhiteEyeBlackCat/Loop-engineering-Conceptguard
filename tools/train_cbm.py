@@ -25,7 +25,20 @@ from cbm import SequentialCBM, CBMHandle, CONCEPT_ORDER
 
 DEFAULT_CFG = {
     "feat_dim": 256, "label_hidden": 128,
-    "epochs_concept": 4, "epochs_label": 4,
+    # --- Round 3: close the concept-head UNDERFIT gap ---
+    # Diagnosis: intervention_acc=1.0 (label head perfect on true concepts), so
+    # all worst-env error is shape/scale MISREADS. worst-env label acc
+    # (~0.792) ~= shape_acc(0.845) * scale_bin_acc(0.939): shape is the
+    # bottleneck. A linear probe decodes shape from the FROZEN encoder features
+    # at 0.98 and scale at 0.95, yet the trained (linear) shape head reaches
+    # only 0.879 on balanced (~10pt underfit gap) while the hue-shift drop is
+    # only ~3pt (0.879->0.845). So the residual is dominated by concept-head
+    # underfitting, NOT hue entanglement. Fix: train the concept phase much
+    # longer with a cosine LR decay so the shape/scale heads actually reach the
+    # linearly-available ceiling, keeping the R2 hue-invariance term on so the
+    # extra capacity does not re-latch onto the (95%-correlated) object_hue.
+    "epochs_concept": 14, "epochs_label": 6,
+    "lr_schedule": "cosine",   # cosine-anneal the concept-phase LR to ~0
     "batch_size": 256, "lr": 1e-3, "seed": 0,
     # --- Round 2: hue-invariance for the task-relevant concepts ---
     # Diagnosis: label head is perfect given correct concepts (intervention=1.0);
@@ -92,6 +105,10 @@ def train_sequential_cbm(train_idx, cfg=None, out_ckpt=None, device="cuda", log=
     # ---- Phase 1: image -> concepts ----------------------------------------
     opt = torch.optim.Adam(list(model.encoder.parameters()) +
                            list(model.concept_heads.parameters()), lr=cfg["lr"])
+    sched = None
+    if cfg.get("lr_schedule") == "cosine":
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+            opt, T_max=max(1, cfg["epochs_concept"]))
     hue_aug = bool(cfg.get("hue_aug", False))
     hue_w = float(cfg.get("hue_aug_weight", 1.0))
     inv_concepts = list(cfg.get("hue_aug_concepts", ["shape", "scale"]))
@@ -113,6 +130,8 @@ def train_sequential_cbm(train_idx, cfg=None, out_ckpt=None, device="cuda", log=
                 inv_tot += float(inv)
             opt.zero_grad(); loss.backward(); opt.step()
             tot += float(loss); nb += 1
+        if sched is not None:
+            sched.step()
         log(f"[concept] epoch {ep+1}/{cfg['epochs_concept']} loss {tot/nb:.4f} "
             f"inv {inv_tot/nb:.4f}")
     stats["concept_final_loss"] = tot / nb
