@@ -24,7 +24,7 @@ Y2 = np.load(ROOT / "data" / "labels_y_v2.npy")     # v2 training labels (access
 DEFAULT_CFG = {
     "feat_dim": 256, "label_hidden": 128,
     "label_concepts": list(CONCEPT_ORDER),          # NAIVE: all six concepts -> label head
-    "epochs_concept": 12, "epochs_label": 6,
+    "epochs_concept": 28, "epochs_label": 6,        # LEVER: longer concept phase (was 12)
     "batch_size": 256, "lr": 1e-3, "seed": 0,
     "hue_aug": False, "sample_weights": None,        # levers the Maker may turn on
 }
@@ -55,13 +55,23 @@ def train_v2(train_idx, cfg=None, out_ckpt=None, device="cuda", log=print):
         weights = np.asarray(cfg["sample_weights"], dtype=np.float64)
 
     # phase 1: image -> concepts
+    # LEVER (one file, one hypothesis): the scale concept head is UNDERFIT
+    # (linearly decodable from the encoder at ~0.958 but the trained head only
+    # reaches ~0.84, dragging causal_concept_macro / worst_causal_group down).
+    # A longer, cosine-decayed concept phase drives the underfit scale (and
+    # shape) heads toward their linear ceiling. This only makes the concept
+    # predictions MORE accurate -- it removes no cue the label head relies on,
+    # so it cannot regress any environment; the label phase below is untouched.
     opt = torch.optim.Adam(list(model.encoder.parameters()) +
                            list(model.concept_heads.parameters()), lr=cfg["lr"])
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+        opt, T_max=cfg["epochs_concept"], eta_min=cfg["lr"] * 0.02)
     for ep in range(cfg["epochs_concept"]):
         for x, fac, _ in _batches(train_idx, cfg["batch_size"], device, rng, weights):
             lg = model.concept_logits(x)
             loss = sum(ce(lg[n], fac[:, T.FACTOR_INDEX[n]]) for n in CONCEPT_ORDER)
             opt.zero_grad(); loss.backward(); opt.step()
+        sched.step()
     # phase 2: concepts -> label
     for p in model.encoder.parameters(): p.requires_grad_(False)
     for p in model.concept_heads.parameters(): p.requires_grad_(False)
