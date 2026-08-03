@@ -133,7 +133,22 @@ def _verify(ckpt, code_root, device="cuda", include_concepts=True):
 
 
 # -------------------------------- finalize ----------------------------------
-def finalize_round(round_info, candidate_ckpt, changed_files,
+def _worktree_changed_files(wt):
+    """Authoritative list of changed paths in the worktree (don't trust the
+    Maker's self-report for the gate). Covers modified + untracked."""
+    porcelain = _git("status", "--porcelain", cwd=wt, check=False)
+    files = []
+    for line in porcelain.splitlines():
+        if not line.strip():
+            continue
+        p = line[3:].strip().strip('"')
+        if " -> " in p:            # rename: take the destination
+            p = p.split(" -> ", 1)[1]
+        files.append(p)
+    return files
+
+
+def finalize_round(round_info, candidate_ckpt, changed_files=None,
                    new_dependencies=None, maker_report=None, device="cuda"):
     rnd = round_info["round"]
     run_id = round_info["run_id"]
@@ -141,6 +156,8 @@ def finalize_round(round_info, candidate_ckpt, changed_files,
     new_dependencies = new_dependencies or []
     maker_report = maker_report or {}
     t0 = time.time()
+    if changed_files is None:                      # authoritative from git
+        changed_files = _worktree_changed_files(wt)
 
     # 1. independent verification on the CURRENT suite (may include added envs)
     champ = _verify(round_info["champion_checkpoint"], MAIN, device)
