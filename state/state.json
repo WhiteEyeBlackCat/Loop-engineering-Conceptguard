@@ -1,6 +1,6 @@
 {
   "round": 0,
-  "champion_commit": null,
+  "champion_commit": "5efaa60e19b07dd1ffbdb77f0d19ca442176afb0",
   "champion_checkpoint": "/home/re6141011/chi_lab/claude/loop/checkpoints/round0_champion.pt",
   "metrics": {
     "iid_biased_acc": 0.9927,
@@ -30,5 +30,5 @@
       "summary": "baseline champion: IID 0.9927, worst 0.445, gap 0.5477"
     }
   ],
-  "updated_ts": "2026-08-03T12:14:42"
+  "updated_ts": "2026-08-03T12:40:57"
 }

@@ -3,9 +3,9 @@
 > Source of truth: `state/state.json`, written by `protected/loop_state.py`. Denylisted for the Maker in `gate.yaml`.
 
 - **round:** 0
-- **champion_commit:** —
+- **champion_commit:** 5efaa60e19b07dd1ffbdb77f0d19ca442176afb0
 - **champion_checkpoint:** /home/re6141011/chi_lab/claude/loop/checkpoints/round0_champion.pt
-- **updated:** 2026-08-03T12:14:42
+- **updated:** 2026-08-03T12:40:57
 
 ## Champion metrics
 - iid_biased_acc: 0.9927
