@@ -49,17 +49,24 @@ Schedule (driver: one round)
 
 ## 4. loop-engineering building blocks → this repo
 
+Generic loop machinery uses the loop-engineering CLIs (@cobusgreyling/*,
+installed in node_modules); only ML-domain logic is custom.
+
 | Building block            | Implementation                                             |
 |---------------------------|-----------------------------------------------------------|
-| Scheduling / automation   | `protected/loop_driver.py` (runs N rounds within budget)   |
-| Gate enforcement          | `protected/loop_gate.py` (reads `gate.yaml`; Maker cannot edit) |
+| Scheduling / automation   | `/loop` drives one round per tick; `protected/loop_driver.py` orchestrates |
+| Worktrees (isolation)     | **loop-worktree** (`.loop-worktrees/`, manifest); champion = a commit |
+| Static path policy        | **loop-gate** ← `gate.yaml` (denylist/maxFiles/autoMergeAllowlist) |
+| Circuit breaker           | **loop-context** ← `ledger/loop-ledger.json` (stagnation/no-progress) |
+| Readiness / observability | **loop-audit**, **loop status**, `loop-run-log.md`         |
+| Metric decision (domain)  | `protected/metric_gate.py` ← `objective.yaml` (worst/IID/regression) |
+| Verifier (domain)         | `protected/final_evaluator.py` via `_verify_candidate.py` (independent) |
+| Compute budget (domain)   | `protected/budget_tracker.py` (12 runs / 180 GPU-min) + `loop-budget.md` |
 | Memory / State            | `STATE.md` + `state/state.json` (`protected/loop_state.py`) |
-| Skills (persistent tools) | `tools/` agent tools + `workspace/` research code          |
-| Sub-agents (Maker/Checker)| Maker LLM sub-agent ↔ Verifier (`protected/final_evaluator.py` + checker agent) |
-| Worktrees (isolation)     | git worktree per candidate; champion = a commit            |
-| Plugins / Connectors      | Claude Agent SDK for the Maker/Checker; local git/MCP      |
-| Gates & governance        | `gate.yaml` (denylist, path-locks, code policy, accept criteria) |
-| Budget                    | `budget.md` + `protected/budget_tracker.py`                |
+| Audit ledger              | `protected/run_ledger.py` (hash-chained)                   |
+| Skills (persistent tools) | `tools/agent_tools.py` + `workspace/` research code        |
+| Sub-agents (Maker/Checker)| Maker LLM sub-agent (Agent tool) ↔ Verifier + metric_gate  |
+| Constraints               | `loop-constraints.md` (binding rules for the Maker)        |
 
 ## 5. Maker / Checker split
 

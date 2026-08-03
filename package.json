@@ -1,0 +1,22 @@
+{
+  "name": "loop",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@cobusgreyling/loop": "^0.1.2",
+    "@cobusgreyling/loop-audit": "^1.7.0",
+    "@cobusgreyling/loop-context": "^1.5.0",
+    "@cobusgreyling/loop-cost": "^1.2.0",
+    "@cobusgreyling/loop-gate": "^1.0.0",
+    "@cobusgreyling/loop-init": "^1.5.0",
+    "@cobusgreyling/loop-worktree": "^1.2.0"
+  }
+}

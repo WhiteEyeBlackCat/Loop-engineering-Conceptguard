@@ -17,3 +17,7 @@ state/*.json
 STATE.md
 # per-round isolated git worktrees
 .worktrees/
+.loop-worktrees/
+ledger/loop-ledger.json
+node_modules/
+package-lock.json

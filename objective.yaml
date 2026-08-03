@@ -1,0 +1,16 @@
+# objective.yaml — the METRIC half of the gate (domain-specific).
+# loop-gate handles static path policy; this file holds the accept/reject
+# thresholds that only make sense for this ML task. Read by
+# protected/metric_gate.py. Immutable — the Maker cannot edit it (denylisted).
+
+# A candidate is ACCEPTED (auto, L2) only if all hold:
+accept:
+  iid_tolerance: 0.03           # δ: A_IID(new) >= A_IID(champion) - δ
+  min_worst_improvement: 0.01   # worst_env_acc must beat champion by ≥ this
+  regression_tol: 0.02          # no suite env may drop by more than this
+  no_new_regressions: true
+
+# Termination:
+termination:
+  stop_worst_acc: 0.90          # objective reached if worst_env_acc >= this
+  no_improve_stop_rounds: 3     # loop-context circuit-breaker no-progress limit
