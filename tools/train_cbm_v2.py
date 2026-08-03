@@ -24,7 +24,20 @@ Y2 = np.load(ROOT / "data" / "labels_y_v2.npy")     # v2 training labels (access
 
 DEFAULT_CFG = {
     "feat_dim": 256, "label_hidden": 128,
-    "label_concepts": list(CONCEPT_ORDER),          # NAIVE: all six concepts -> label head
+    # LEVER R5 (this round, persisted): restrict the label head to the CAUSAL
+    # concepts (shape+scale) only. Diagnosis: y is a deterministic function of
+    # (shape,scale) -> a shape+scale-only label head has a 1.0000 ceiling on both
+    # biased_train and biased_val, so the iid gate (>=0.97) is safe now that the
+    # causal-concept reads are perfect + hue-invariant (macro 1.0, stability 1.0).
+    # The champion (all six -> label head) leaked object_hue: a pure object_hue
+    # intervention flipped the label by up to 0.197 (mean 0.110), which is the
+    # whole of nuisance_intervention_flip and caps protected_worst / worst_causal
+    # / compound_shift on the hue-shifted environments. Dropping the four nuisance
+    # concepts (object/floor/wall hue + orientation) from the label head removes
+    # that shortcut STRUCTURALLY: the label can no longer depend on colour, so
+    # nuisance_intervention_flip collapses toward 0 and the worst hue-shifted
+    # environments rise, without touching iid (ceiling still 1.0).
+    "label_concepts": ["shape", "scale"],           # was list(CONCEPT_ORDER)
     "epochs_concept": 28, "epochs_label": 6,        # LEVER: longer concept phase (was 12)
     "batch_size": 256, "lr": 1e-3, "seed": 0,
     # LEVER R4 (this round): hue-invariance consistency on the CAUSAL concepts.
