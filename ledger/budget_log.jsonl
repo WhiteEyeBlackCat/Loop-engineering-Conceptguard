@@ -1,0 +1,1 @@
+{"experiment_id": "round0_baseline", "experiments": 1, "gpu_minutes": 1.577, "note": "baseline sequential CBM", "ts": "2026-08-03T12:14:41", "after": {"experiments_used": 1, "experiments_remaining": 11, "gpu_minutes_used": 1.577, "gpu_minutes_remaining": 178.423}}

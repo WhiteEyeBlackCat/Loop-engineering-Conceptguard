@@ -1,0 +1,40 @@
+{
+  "environments": [
+    {
+      "name": "env_001_obj_hue_permute",
+      "kind": "hue_permute",
+      "factor": "object_hue",
+      "strength": 0.95,
+      "n_per_label": 400,
+      "pool": "val_iid",
+      "seed": 1,
+      "pref_map": {},
+      "factors": [],
+      "note": "scramble object_hue<->label link"
+    },
+    {
+      "name": "env_002_obj_hue_shuffle",
+      "kind": "hue_shuffle",
+      "factor": "object_hue",
+      "strength": 0.95,
+      "n_per_label": 400,
+      "pool": "val_iid",
+      "seed": 0,
+      "pref_map": {},
+      "factors": [],
+      "note": "remove object_hue<->label correlation"
+    },
+    {
+      "name": "env_003_obj_hue_reverse",
+      "kind": "hue_reverse",
+      "factor": "object_hue",
+      "strength": 0.95,
+      "n_per_label": 400,
+      "pool": "val_iid",
+      "seed": 0,
+      "pref_map": {},
+      "factors": [],
+      "note": "reverse object_hue<->label mapping"
+    }
+  ]
+}

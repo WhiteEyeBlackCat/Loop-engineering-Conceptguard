@@ -4,24 +4,27 @@
 
 - **round:** 0
 - **champion_commit:** —
-- **champion_checkpoint:** —
-- **updated:** 2026-08-03T11:58:16
+- **champion_checkpoint:** /home/re6141011/chi_lab/claude/loop/checkpoints/round0_champion.pt
+- **updated:** 2026-08-03T12:14:42
 
 ## Champion metrics
-- iid_biased_acc: —
-- balanced_acc: —
-- worst_env_acc: —
-- robustness_gap: —
-- baseline_iid_biased_acc (δ reference): —
+- iid_biased_acc: 0.9927
+- balanced_acc: 0.4625
+- worst_env_acc: 0.445
+- robustness_gap: 0.5477
+- baseline_iid_biased_acc (δ reference): 0.9927
 
 ## Current beliefs
-- (none yet)
+- Baseline reaches IID biased acc 0.9927 but worst-env acc is only 0.445 (gap 0.5477) — a hidden shortcut is likely.
 
 ## Open questions
-- (none yet)
+- Does the label head rely on nuisance factors (e.g. object_hue) instead of shape+scale?
+- Is the failure in the concept encoder or the label head?
 
 ## Discovered environments (regression suite)
-- (none yet)
+- env_001_obj_hue_permute
+- env_002_obj_hue_shuffle
+- env_003_obj_hue_reverse
 
 ## Rejected hypotheses
 - (none yet)
@@ -30,4 +33,4 @@
 - (none yet)
 
 ## Round history
-- (none yet)
+- r0: baseline champion: IID 0.9927, worst 0.445, gap 0.5477

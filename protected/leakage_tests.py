@@ -63,13 +63,14 @@ def run():
     ntest += 1
 
     # 4. shortcut realised + labels balanced
+    strength = manifest["bias"]["strength"]
     for name, idx in [("biased_train", biased_train), ("val_iid_biased", E["val_iid_biased"])]:
         counts = np.bincount(y[idx], minlength=T.N_CLASSES)
         assert counts.min() == counts.max(), f"{name}: labels not balanced {counts}"
         for lab in range(T.N_CLASSES):
             sub = idx[y[idx] == lab]
             share = np.mean(obj[sub] == manifest["bias"]["pref_hue_by_label"][str(lab)])
-            assert abs(share - 0.95) < 0.02, f"{name} lab {lab}: pref share {share:.3f}"
+            assert abs(share - strength) < 0.02, f"{name} lab {lab}: pref share {share:.3f}"
     ntest += 1
 
     # 5. shortcut is real: hue-only predictor high on IID, collapses under permutation

@@ -1,20 +1,34 @@
 {
   "round": 0,
   "champion_commit": null,
-  "champion_checkpoint": null,
+  "champion_checkpoint": "/home/re6141011/chi_lab/claude/loop/checkpoints/round0_champion.pt",
   "metrics": {
-    "iid_biased_acc": null,
-    "balanced_acc": null,
-    "worst_env_acc": null,
-    "robustness_gap": null
+    "iid_biased_acc": 0.9927,
+    "balanced_acc": 0.4625,
+    "worst_env_acc": 0.445,
+    "robustness_gap": 0.5477
   },
-  "baseline_iid_biased_acc": null,
-  "current_beliefs": [],
-  "open_questions": [],
-  "discovered_environments": [],
+  "baseline_iid_biased_acc": 0.9927,
+  "current_beliefs": [
+    "Baseline reaches IID biased acc 0.9927 but worst-env acc is only 0.445 (gap 0.5477) \u2014 a hidden shortcut is likely."
+  ],
+  "open_questions": [
+    "Does the label head rely on nuisance factors (e.g. object_hue) instead of shape+scale?",
+    "Is the failure in the concept encoder or the label head?"
+  ],
+  "discovered_environments": [
+    "env_001_obj_hue_permute",
+    "env_002_obj_hue_shuffle",
+    "env_003_obj_hue_reverse"
+  ],
   "rejected_hypotheses": [],
   "failed_changes": [],
   "consecutive_no_improve": 0,
-  "history": [],
-  "updated_ts": "2026-08-03T11:58:16"
+  "history": [
+    {
+      "round": 0,
+      "summary": "baseline champion: IID 0.9927, worst 0.445, gap 0.5477"
+    }
+  ],
+  "updated_ts": "2026-08-03T12:14:42"
 }

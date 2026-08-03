@@ -35,7 +35,7 @@ PROT = ROOT / "protected"
 
 SEED = 42
 RATIOS = {"train_pool": 0.70, "val_iid": 0.15, "test_final": 0.15}
-BIAS_STRENGTH = 0.95                 # P(object_hue == pref(y) | y)
+BIAS_STRENGTH = 0.99                 # P(object_hue == pref(y) | y)
 N_PER_LABEL_TRAIN = 4000             # -> 32k biased training images
 N_PER_LABEL_VAL = 600               # -> 4.8k biased IID val images
 N_PER_LABEL_BAL = 400               # -> 3.2k balanced val (concept eval)
