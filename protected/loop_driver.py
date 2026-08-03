@@ -59,10 +59,15 @@ def _tool(name, *args, check=False):
 
 def _tool_json(name, *args):
     code, out = _tool(name, *args)
-    try:
-        return code, json.loads(out.splitlines()[-1]) if out else {}
+    if not out:
+        return code, {}
+    try:                                  # tools may pretty-print multi-line JSON
+        return code, json.loads(out)
     except json.JSONDecodeError:
-        return code, {"raw": out}
+        try:
+            return code, json.loads(out.splitlines()[-1])
+        except json.JSONDecodeError:
+            return code, {"raw": out}
 
 
 # ------------------------------ loop-ledger ---------------------------------
@@ -139,10 +144,14 @@ def _worktree_changed_files(wt):
     porcelain = _git("status", "--porcelain", cwd=wt, check=False)
     files = []
     for line in porcelain.splitlines():
-        if not line.strip():
+        line = line.strip()                     # tolerate stripped leading col
+        if not line:
             continue
-        p = line[3:].strip().strip('"')
-        if " -> " in p:            # rename: take the destination
+        parts = line.split(None, 1)             # <status> <path> (column-independent)
+        if len(parts) < 2:
+            continue
+        p = parts[1].strip().strip('"')
+        if " -> " in p:                         # rename: take the destination
             p = p.split(" -> ", 1)[1]
         files.append(p)
     return files
@@ -180,7 +189,7 @@ def finalize_round(round_info, candidate_ckpt, changed_files=None,
     # 4. decide
     if path_escalate or dep_escalate:
         decision = "escalate"
-        reasons = ([gate_res.get("reason")] if path_escalate else []) + \
+        reasons = ([gate_res.get("reason") or "path policy escalation"] if path_escalate else []) + \
                   ([f"adds dependencies {new_dependencies}"] if dep_escalate else [])
     elif not tests["all_pass"] or not ok_chain:
         decision = "reject"
@@ -190,7 +199,7 @@ def finalize_round(round_info, candidate_ckpt, changed_files=None,
         decision, reasons = mv["decision"], mv["reasons"]
 
     # 5. record attempt + run circuit breaker
-    sig = "accept" if decision == "accept" else ";".join(reasons)[:80]
+    sig = "accept" if decision == "accept" else ";".join(str(r) for r in reasons if r)[:80]
     _append_attempt(maker_report.get("action", "candidate"),
                     "success" if decision == "accept" else "failure", sig)
     breaker = _breaker()

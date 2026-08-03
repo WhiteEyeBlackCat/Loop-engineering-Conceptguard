@@ -24,3 +24,21 @@ digest that `loop status` and `loop-context` read.
 ## Recent Runs
 
 <!-- Loop appends below this line -->
+
+```json
+{
+  "run_id": "round-1",
+  "pattern": "conceptguard",
+  "hypothesis": "The label head decides via object_hue, not shape+scale. Restricting the label head input to shape+scale removes the colour shortcut and raises worst-env without collapsing IID.",
+  "action": "edit_model",
+  "candidate": {
+    "iid": 0.9965,
+    "worst": 0.5981,
+    "gap": 0.3983
+  },
+  "decision": "accept",
+  "duration_s": 103.5,
+  "escalations": 0,
+  "outcome": "champion-updated"
+}
+```
