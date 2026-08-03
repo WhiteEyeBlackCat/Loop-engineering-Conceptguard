@@ -70,7 +70,9 @@ def train_sequential_cbm(train_idx, cfg=None, out_ckpt=None, device="cuda", log=
         model.train(); tot = 0.0; nb = 0; correct = 0; seen = 0
         for x, _, y in _batches(train_idx, cfg["batch_size"], device, rng):
             with torch.no_grad():
-                vec = model.concept_probs_concat(model.concept_logits(x))
+                # Feed ONLY task-relevant concept probs (shape, scale) to the
+                # label head so it cannot latch onto the object_hue shortcut.
+                vec = model.label_concept_vec(model.concept_logits(x))
             out = model.label_from_concept_vec(vec)
             loss = ce(out, y)
             opt.zero_grad(); loss.backward(); opt.step()

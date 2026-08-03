@@ -30,12 +30,23 @@ CONCEPT_DIMS = {n: T.FACTOR_SIZES[T.FACTOR_INDEX[n]] for n in CONCEPT_ORDER}
 CONCEPT_TOTAL = sum(CONCEPT_DIMS.values())           # 57
 
 
+# Task-relevant concepts that are ALLOWED to reach the label head.
+# The target is y = f(shape, scale); nuisance factors (the three hues,
+# orientation) must NOT be able to decide the label. Restricting the label
+# head's input to this subset removes the object_hue shortcut structurally.
+LABEL_CONCEPTS_DEFAULT = ["shape", "scale"]
+
+
 class SequentialCBM(nn.Module):
     def __init__(self, feat_dim: int = 256, label_hidden: int = 128,
-                 label_input: str = "probs"):
+                 label_input: str = "probs", label_concepts=None):
         super().__init__()
         self.feat_dim = feat_dim
-        self.label_input = label_input               # 'probs' over all concepts
+        self.label_input = label_input               # 'probs' over label_concepts
+        # Which concepts feed the label head (default: task-relevant only).
+        self.label_concepts = (list(label_concepts) if label_concepts is not None
+                               else list(LABEL_CONCEPTS_DEFAULT))
+        self.label_in_dim = sum(CONCEPT_DIMS[n] for n in self.label_concepts)
         self.encoder = nn.Sequential(
             nn.Conv2d(3, 32, 4, 2, 1), nn.ReLU(inplace=True),      # 64->32
             nn.Conv2d(32, 64, 4, 2, 1), nn.ReLU(inplace=True),     # 32->16
@@ -47,7 +58,7 @@ class SequentialCBM(nn.Module):
         self.concept_heads = nn.ModuleDict(
             {n: nn.Linear(feat_dim, CONCEPT_DIMS[n]) for n in CONCEPT_ORDER})
         self.label_head = nn.Sequential(
-            nn.Linear(CONCEPT_TOTAL, label_hidden), nn.ReLU(inplace=True),
+            nn.Linear(self.label_in_dim, label_hidden), nn.ReLU(inplace=True),
             nn.Linear(label_hidden, T.N_CLASSES))
 
     def encode(self, x):
@@ -60,20 +71,29 @@ class SequentialCBM(nn.Module):
     def concept_probs_concat(self, logits: dict):
         return torch.cat([torch.softmax(logits[n], dim=1) for n in CONCEPT_ORDER], dim=1)
 
+    def label_concept_vec(self, logits: dict):
+        """Softmax probs of ONLY the task-relevant concepts, in label_concepts order."""
+        return torch.cat([torch.softmax(logits[n], dim=1) for n in self.label_concepts], dim=1)
+
     def label_from_concept_vec(self, vec):
         return self.label_head(vec)
 
     def forward(self, x):
         logits = self.concept_logits(x)
-        vec = self.concept_probs_concat(logits)
+        vec = self.label_concept_vec(logits)
         return logits, self.label_head(vec)
 
 
-def concepts_to_onehot(concepts: dict, device):
-    """{factor: (N,) int idx} -> (N,57) one-hot in CONCEPT_ORDER."""
+def concepts_to_onehot(concepts: dict, device, order=None):
+    """{factor: (N,) int idx} -> (N, sum dims) one-hot over `order`.
+
+    `order` defaults to the full CONCEPT_ORDER; pass model.label_concepts to
+    build the restricted vector the (task-relevant) label head expects.
+    """
+    order = list(CONCEPT_ORDER) if order is None else list(order)
     parts = []
     N = len(next(iter(concepts.values())))
-    for n in CONCEPT_ORDER:
+    for n in order:
         oh = torch.zeros(N, CONCEPT_DIMS[n], device=device)
         idx = torch.as_tensor(np.asarray(concepts[n]), dtype=torch.long, device=device)
         oh[torch.arange(N, device=device), idx] = 1.0
@@ -101,19 +121,25 @@ class CBMHandle:
 
     @torch.no_grad()
     def predict_labels_from_concepts(self, concepts: dict):
-        vec = concepts_to_onehot(concepts, self.device)
+        # Only the task-relevant concepts reach the label head; nuisance
+        # concepts in the passed dict are (correctly) ignored.
+        vec = concepts_to_onehot(concepts, self.device, order=self.model.label_concepts)
         return self.model.label_from_concept_vec(vec).argmax(1).cpu().numpy()
 
     def save(self, path):
         torch.save({"state_dict": self.model.state_dict(),
                     "feat_dim": self.model.feat_dim,
                     "label_input": self.model.label_input,
+                    "label_concepts": self.model.label_concepts,
                     "arch": "SequentialCBM"}, path)
 
     @staticmethod
     def load(path, device="cuda"):
         ck = torch.load(path, map_location=device, weights_only=False)
-        m = SequentialCBM(feat_dim=ck["feat_dim"], label_input=ck["label_input"])
+        # Back-compat: pre-round1 checkpoints fed ALL concepts to the label head.
+        label_concepts = ck.get("label_concepts", list(CONCEPT_ORDER))
+        m = SequentialCBM(feat_dim=ck["feat_dim"], label_input=ck["label_input"],
+                          label_concepts=label_concepts)
         m.load_state_dict(ck["state_dict"])
         return CBMHandle(m, device=device)
 
