@@ -26,7 +26,8 @@ DEFAULT_CFG = {
     "label_concepts": list(CONCEPT_ORDER),          # NAIVE: all six concepts -> label head
     "epochs_concept": 28, "epochs_label": 6,        # LEVER: longer concept phase (was 12)
     "batch_size": 256, "lr": 1e-3, "seed": 0,
-    "hue_aug": False, "sample_weights": None,        # levers the Maker may turn on
+    "hue_aug": False, "sample_weights": None,
+    "rebalance_cells": True,   # LEVER R3: inverse-freq up-weight scarce (shape,scale) cells
 }
 
 
@@ -53,6 +54,11 @@ def train_v2(train_idx, cfg=None, out_ckpt=None, device="cuda", log=print):
     weights = None
     if cfg.get("sample_weights") is not None:
         weights = np.asarray(cfg["sample_weights"], dtype=np.float64)
+    elif cfg.get("rebalance_cells"):
+        fac = D.factors_of(train_idx)
+        cell = fac[:, T.FACTOR_INDEX["shape"]] * 8 + fac[:, T.FACTOR_INDEX["scale"]]
+        cnt = np.bincount(cell, minlength=32).astype(float)
+        weights = np.maximum(1.0, cnt[cnt > 0].mean() / np.clip(cnt[cell], 1, None))
 
     # phase 1: image -> concepts
     # LEVER (one file, one hypothesis): the scale concept head is UNDERFIT
