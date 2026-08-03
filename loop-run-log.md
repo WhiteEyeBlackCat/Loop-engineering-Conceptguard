@@ -78,3 +78,37 @@ digest that `loop status` and `loop-context` read.
   "outcome": "champion-updated"
 }
 ```
+
+```json
+{
+  "run_id": "v2round-1",
+  "pattern": "conceptguard-v2",
+  "hypothesis": "The v2 label is a lookup g(shape,scale) needing full 8-way scale. Champion fails OOD because (1) label head sees all 6 concepts and leans on object_hue (~89% train-predictive), and (2) the encoder scale head reads colour and collapses on rebalanced data. Removing colour from the label head + hue-randomization + scale rebalancing should restore causal accuracy and drive nuisance dependence to ~0.",
+  "action": "edit_trainer: tools/train_cbm_v2.py \u2014 implemented hue_aug (per-image HSV hue rotation p=0.7, geometry concepts always supervised, hue-concept losses masked on rotated imgs); cfg label_concepts=['shape','scale'], sample_weights=inverse scale-frequency, epochs 20/10.",
+  "candidate": {
+    "protected_worst": 0.9,
+    "iid": 0.9953,
+    "worst_class": 0.8924,
+    "nuis": 0.0
+  },
+  "decision": "accept",
+  "duration_s": 53.7
+}
+```
+
+```json
+{
+  "run_id": "v2round-1",
+  "pattern": "conceptguard-v2",
+  "hypothesis": "label head leans on object_hue shortcut; restrict to shape+scale (causal).",
+  "action": "edit_trainer: label_concepts=['shape','scale']",
+  "candidate": {
+    "protected_worst": 0.5389,
+    "iid": 0.9736,
+    "worst_causal_group": 0.5925,
+    "nuis": 0.0
+  },
+  "decision": "reject",
+  "duration_s": 54.1
+}
+```

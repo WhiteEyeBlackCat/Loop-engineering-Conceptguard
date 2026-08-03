@@ -1,0 +1,145 @@
+# ConceptGuard
+
+**An autonomous, counterexample-driven model-repair loop — built with a Loop-Engineering flow.**
+
+A human defines the *scientific contract* (a robustness goal, the tools, an
+immutable verifier, and a compute budget). The **loop** then decides the research
+path on its own: observe → hypothesise → experiment → verify → accept / reject /
+roll back → update direction. A Concept Bottleneck Model (CBM) is the loop's
+*diagnostic microscope*; the loop itself is the subject.
+
+> The point is **not** "use a CBM to classify images", and **not** "auto-tune
+> hyper-parameters". It is: give an agent a goal, tools, a budget and an
+> unmodifiable verifier, and let it form an **auditable scientific chain** that
+> discovers a model's hidden shortcuts, designs counterexamples, repairs the
+> model, and prevents regressions — with the *next* step chosen by the current
+> evidence, not by a human-authored script.
+
+---
+
+## We solve this with a Loop-Engineering flow
+
+This project is built on the **loop-engineering** framework
+([cobusgreyling/loop-engineering](https://github.com/cobusgreyling/loop-engineering)) —
+"*stop prompting, design the loop, get a score.*" Instead of one-shot prompting,
+we design a stateful, gated, verifiable control system and run it round after
+round. The generic loop machinery is delegated to the framework's CLIs; only the
+ML-domain code is custom.
+
+| Loop-engineering building block | In this repo |
+|---|---|
+| **Scheduling / automation** | `/loop /round` drives one round per tick; `protected/loop_driver.py` orchestrates |
+| **Worktree isolation** | `loop-worktree` — each candidate trains in an isolated git worktree; champion = a commit |
+| **Static path policy** | `loop-gate` reads `gate.yaml` (denylist / max-files / auto-merge allowlist) |
+| **Circuit breaker** | `loop-context` reads `ledger/loop-ledger.json` (stagnation / no-progress) |
+| **Readiness / observability** | `loop-audit`, `loop status`, `loop-run-log.md` |
+| **Memory / State** | `STATE.md` + `state/state.json` (`protected/loop_state.py`) |
+| **Maker / Checker split** | a real LLM **Maker** sub-agent ↔ an independent **Verifier** it cannot modify |
+| **Budget** | `loop-budget.md` + `protected/budget_tracker.py` (hard cap on training runs / GPU-minutes) |
+| **Constraints** | `loop-constraints.md` — binding rules for the Maker |
+
+### The round (one iteration)
+
+```
+read STATE  →  Maker (LLM sub-agent) picks ONE falsifiable next step from the evidence
+            →  acts in an isolated worktree (edit model / loss / sampler, build an environment)
+            →  trains one candidate
+            →  independent Verifier + gates (metric gate + loop-gate + loop-context)
+            →  accept: ff-merge + tag a new champion  |  reject: roll back  |  escalate: human gate
+            →  append the hash-chained ledger + update STATE  →  next round or stop
+```
+
+Everything the loop does is **auditable and reproducible**: a git tag per
+champion, a hash-chained research ledger (`protected/run_ledger.py`), an
+append-only budget log, and an append-only regression suite.
+
+---
+
+## The task & data
+
+- **Dataset:** DeepMind [3D Shapes](https://github.com/google-deepmind/3d-shapes)
+  — 480,000 images (64×64×3), each a fully-controlled combination of six latent
+  factors: `floor_hue, wall_hue, object_hue (×10)`, `scale (×8)`, `shape (×4)`,
+  `orientation (×15)`.
+- **Task:** the label is a function of the **causal** concepts only —
+  colour / orientation must *not* decide it. A **biased** training distribution
+  injects shortcuts so a naive model looks great on IID but relies on the wrong
+  cue; the loop must find and remove that reliance.
+
+## Two benchmarks
+
+### v1 — a single hidden shortcut (solved autonomously in 3 rounds)
+
+`y = f(shape, scale)` with a 99% `object_hue → label` shortcut. Baseline: IID
+0.993 but **worst-environment 0.445** (a hidden colour shortcut). The loop, each
+round forming a distinct evidence-driven hypothesis:
+
+| | R0 baseline | R1 | R2 | R3 |
+|---|---|---|---|---|
+| worst-env acc | 0.445 | 0.598 | 0.792 | **0.934** |
+| IID acc | 0.993 | 0.997 | 0.997 | 0.999 |
+| Maker's move | *(hidden shortcut)* | restrict label head to shape+scale | hue-invariance augmentation | fix concept-head underfit |
+
+Objective reached; on the **locked** final test split it scores **0.931**
+(generalises — not overfit to the discovered environments).
+
+### v2 — four entangled shortcuts, **blind**, hidden multi-constraint grader
+
+A single hidden sampler bakes in four coupled biases (a global colour shortcut,
+a *wall–floor interaction* invisible in marginals, a *conditional* orientation
+cue, and an under-sampled hard subgroup) on top of a **non-separable** target
+`y = T[shape, scale]` — so the correct rule is *harder to learn than the
+shortcuts*. The **Maker is told none of this**; the generator and grader are
+withheld from its worktree. Graded on a hidden environment suite against a
+multi-constraint objective (`objective_v2.yaml`).
+
+From only the aggregate scores, the blind Maker **rediscovered the structure on
+its own** (colour→label association, a colour→scale-concept leak found via its
+own hue-rotation intervention, an under-learned scale concept) and repaired it —
+driving the naive baseline's worst-case from 0.29 to ≥0.90 with every constraint
+satisfied, verified on the locked split.
+
+---
+
+## Repository layout
+
+```
+protected/     immutable core — the Maker may read but never edit
+  task_spec.py         frozen target definition + index↔factor maps
+  data_access.py       shared image access
+  environments.py      counterexample environments + append-only regression suite
+  final_evaluator.py   the Verifier (worst-env / regressions / concept metrics); locked test gated
+  budget_tracker.py    hard compute budget
+  run_ledger.py        append-only, hash-chained research ledger
+  loop_state.py        durable STATE spine
+  loop_driver.py       round orchestrator (worktree → verify → gate → accept/reject)
+workspace/     Maker-editable research code (models, losses, samplers, diagnostics)
+tools/         Maker "skills" (agent_tools.py) + trainers
+LOOP.md        loop design & scientific contract
+STATE.md       rendered durable state (per-round)
+gate.yaml      static path policy (loop-gate)
+objective*.yaml the metric objectives / gates
+loop-*.md      loop-engineering control-plane files (budget / run-log / constraints)
+.claude/commands/round.md   the /round runbook that `/loop` drives
+```
+
+*The v2 benchmark's hidden generator/verifier are intentionally kept out of the
+Maker's worktree (blind evaluation) and are not tracked here.*
+
+## Running a round
+
+```bash
+# environment: conda env with torch (CUDA) + h5py; loop-engineering CLIs via npm
+python protected/loop_driver.py          # loop status
+# then drive it with the /loop skill in Claude Code:
+#   /loop /round      → autonomous, self-paced until objective / budget / stall
+npx @cobusgreyling/loop-audit .          # loop-readiness score
+```
+
+---
+
+## How it was built
+
+Developed with **Claude Code** (Anthropic) using the loop-engineering framework
+as the orchestration substrate. The Maker/Checker roles are real LLM sub-agents;
+the verifier, gates, splits, and budget are protected and unmodifiable by design.
