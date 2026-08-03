@@ -1,0 +1,71 @@
+# gate.yaml — mechanical gates for the ConceptGuard loop (loop-engineering)
+# Enforced by tools/loop_gate.py. The Maker sub-agent is bound by this file;
+# it cannot edit it (self-reference is on the denylist).
+
+# ---- immutable research contract (never changed by the loop) ---------------
+immutable_rules:
+  - final test set cannot be accessed before termination
+  - target definition (y = f(shape, scale)) cannot be changed
+  - evaluator cannot be modified
+  - dataset identities cannot overlap across protected splits
+  - failed experiments cannot be deleted
+  - all experiments must be logged (hash-chained ledger)
+  - all discovered failures must remain in the regression suite
+  - compute budget cannot be exceeded
+
+# ---- path governance -------------------------------------------------------
+# The Maker may edit ONLY allow paths. Any diff touching a denylist path is an
+# automatic ESCALATE (Human Gate), never auto-applied.
+paths:
+  allow:
+    - workspace/**       # models, losses, samplers, diagnostics, env generators, analysis
+    - tools/**           # agent tools the Maker may extend
+  deny:
+    - protected/**       # task_spec, splits, evaluator, budget, ledger, environments core
+    - data/3dshapes.h5
+    - data/factor_indices.npy
+    - data/labels_y.npy
+    - data/biased_train_v0.npz
+    - LOOP.md
+    - gate.yaml
+    - budget.md
+    - STATE.md           # written by the driver/verifier, not the Maker
+    - state/**
+
+# ---- code policy per proposal ----------------------------------------------
+code_policy:
+  evaluator_changes: forbidden
+  split_changes: forbidden
+  target_changes: forbidden
+  tests_required: true               # run_tests must pass before accept
+  max_changed_files_per_proposal: 5
+  max_new_dependencies_per_proposal: 1   # >0 triggers escalate (human gate)
+
+# ---- accept / reject / escalate --------------------------------------------
+# A candidate is ACCEPTED (auto, L2) only if ALL accept conditions hold.
+accept:
+  iid_tolerance: 0.03                # δ: A_IID(new) >= A_IID(champion) - δ
+  min_worst_improvement: 0.01        # worst_env_acc must beat champion by ≥ this
+  no_new_regressions: true           # no env in suite drops > regression_tol
+  regression_tol: 0.02
+  tests_pass: true
+  ledger_chain_valid: true
+  budget_ok: true
+
+reject:                              # auto-reject + rollback if ANY holds
+  - iid drop exceeds iid_tolerance
+  - a regression exceeds regression_tol on any suite environment
+  - tests fail
+  - worst_env_acc does not improve by min_worst_improvement
+
+escalate:                            # route to Human Gate instead of auto-decide
+  - proposal diff touches a deny path
+  - proposal adds a new dependency
+  - candidate fails to improve for consecutive_fail_escalate rounds
+  - verifier verdict is ambiguous (accept & reject signals conflict)
+consecutive_fail_escalate: 3
+
+# ---- termination -----------------------------------------------------------
+termination:
+  stop_worst_acc: 0.90               # objective reached if worst_env_acc >= this
+  no_improve_stop_rounds: 3          # stop if K rounds no accept AND no new hypothesis

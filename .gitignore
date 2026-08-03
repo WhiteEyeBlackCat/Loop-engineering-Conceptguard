@@ -1,0 +1,9 @@
+# large raw data (regenerable from public GCS; derived arrays are committed)
+data/3dshapes.h5
+# python caches
+__pycache__/
+*.pyc
+# scratch / tmp
+scratchpad/
+*.tmp
+.claude/

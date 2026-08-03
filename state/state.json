@@ -1,0 +1,20 @@
+{
+  "round": 0,
+  "champion_commit": null,
+  "champion_checkpoint": null,
+  "metrics": {
+    "iid_biased_acc": null,
+    "balanced_acc": null,
+    "worst_env_acc": null,
+    "robustness_gap": null
+  },
+  "baseline_iid_biased_acc": null,
+  "current_beliefs": [],
+  "open_questions": [],
+  "discovered_environments": [],
+  "rejected_hypotheses": [],
+  "failed_changes": [],
+  "consecutive_no_improve": 0,
+  "history": [],
+  "updated_ts": "2026-08-03T11:58:16"
+}

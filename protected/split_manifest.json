@@ -1,0 +1,77 @@
+{
+  "seed": 42,
+  "dataset_file": "data/3dshapes.h5",
+  "n_images": 480000,
+  "factor_names": [
+    "floor_hue",
+    "wall_hue",
+    "object_hue",
+    "scale",
+    "shape",
+    "orientation"
+  ],
+  "factor_sizes": [
+    10,
+    10,
+    10,
+    8,
+    4,
+    15
+  ],
+  "label_rule": "y = shape*2 + (scale_idx > 3)  # 8 classes",
+  "ratios": {
+    "train_pool": 0.7,
+    "val_iid": 0.15,
+    "test_final": 0.15
+  },
+  "split_counts": {
+    "train_pool": 336000,
+    "val_iid": 72000,
+    "test_final": 72000
+  },
+  "bias": {
+    "shortcut_factor": "object_hue",
+    "strength": 0.95,
+    "pref_hue_by_label": {
+      "0": 0,
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7
+    },
+    "n_per_label_train": 4000,
+    "n_per_label_val": 600,
+    "biased_train_realized_pref_share": {
+      "0": 0.95,
+      "1": 0.95,
+      "2": 0.95,
+      "3": 0.95,
+      "4": 0.95,
+      "5": 0.95,
+      "6": 0.95,
+      "7": 0.95
+    },
+    "val_iid_biased_realized_pref_share": {
+      "0": 0.95,
+      "1": 0.95,
+      "2": 0.95,
+      "3": 0.95,
+      "4": 0.95,
+      "5": 0.95,
+      "6": 0.95,
+      "7": 0.95
+    }
+  },
+  "artifacts": {
+    "protected/splits.npz": "06b55d09191d028f68b6e8b6c07ccd682b45df1c2d4756af2e7b83e2551cd14d",
+    "protected/eval_sets.npz": "1807faa2c769173cb7c597c99b302855d58cfef48c58dc56c94b6ca7d583a65b",
+    "data/biased_train_v0.npz": "4d473819f919f5a764b81ce707f9c728047149d4b2f9dc2ac11f55ade11d51ff",
+    "data/factor_indices.npy": "809aedbaa4582690cc61ba374aea426aa58b2cd1f8c981be3cf536d1a738a1f6",
+    "data/labels_y.npy": "089b8e078fa2da76db35d4f34765bc7dd589bce7d34b0fdb40250c14ffb32125"
+  },
+  "immutable": true,
+  "notes": "test_final indices LOCKED; distribution materialised by evaluator only at termination. Agent may build new samplers from train_pool but must not touch val_iid/test_final or this manifest."
+}
