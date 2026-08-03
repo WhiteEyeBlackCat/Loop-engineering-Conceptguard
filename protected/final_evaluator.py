@@ -31,8 +31,9 @@ import task_spec as T
 import data_access as D
 import environments as ENV
 import run_ledger as L
+from _runtime import runtime_root
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = runtime_root()
 FINAL_UNLOCK_TOKEN = "RELEASE_FINAL_TEST"
 CONCEPT_FACTORS = T.FACTOR_NAMES        # all 6 factors are concepts in the CBM
 

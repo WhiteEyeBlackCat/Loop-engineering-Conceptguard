@@ -7,3 +7,13 @@ __pycache__/
 scratchpad/
 *.tmp
 .claude/
+
+# --- append-only runtime state (shared via CONCEPTGUARD_ROOT, not versioned) ---
+# champion = commit of workspace/ code; weights + logs live here as runtime artifacts
+checkpoints/*.pt
+ledger/*.jsonl
+ledger/*.json
+state/*.json
+STATE.md
+# per-round isolated git worktrees
+.worktrees/

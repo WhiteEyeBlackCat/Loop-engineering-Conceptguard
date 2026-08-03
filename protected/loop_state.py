@@ -11,10 +11,13 @@ environments, rejected hypotheses and failed changes, so the NEXT round's
 decision is grounded in accumulated evidence.
 """
 from __future__ import annotations
-import json, time
+import json, time, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _runtime import runtime_root
+
+ROOT = runtime_root()
 STATE_JSON = ROOT / "state" / "state.json"
 STATE_MD = ROOT / "STATE.md"
 

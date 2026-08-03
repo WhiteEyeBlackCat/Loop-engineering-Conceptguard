@@ -15,8 +15,9 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_spec as T
+from _runtime import runtime_root
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = runtime_root()
 DATA = ROOT / "data"
 PROT = ROOT / "protected"
 

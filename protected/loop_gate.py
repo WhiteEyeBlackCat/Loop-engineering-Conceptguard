@@ -8,11 +8,14 @@ verdict-out. The Verifier sub-agent may explain the verdict but must not
 override it.
 """
 from __future__ import annotations
-import fnmatch
+import fnmatch, sys
 from pathlib import Path
 import yaml
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _runtime import runtime_root
+
+ROOT = runtime_root()
 GATE = ROOT / "gate.yaml"
 
 

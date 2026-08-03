@@ -23,8 +23,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_spec as T
 import data_access as D
+from _runtime import runtime_root
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = runtime_root()
 SUITE_PATH = ROOT / "ledger" / "regression_suite.json"
 
 # nuisance factors an environment is allowed to shift

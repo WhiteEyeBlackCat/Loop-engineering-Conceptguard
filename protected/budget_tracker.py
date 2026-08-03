@@ -6,11 +6,14 @@ raises BudgetExceeded rather than allow an overrun. Every charge is appended
 to ledger/budget_log.jsonl (append-only).
 """
 from __future__ import annotations
-import json, time
+import json, time, sys
 from pathlib import Path
 from contextlib import contextmanager
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _runtime import runtime_root
+
+ROOT = runtime_root()
 STATE = ROOT / "ledger" / "budget_state.json"
 LOG = ROOT / "ledger" / "budget_log.jsonl"
 
