@@ -1,24 +1,23 @@
-# objective_v2.yaml — the ONLY objective the Maker sees for benchmark v2.
-# It is told the numbers and the constraints, NOT how the environments or the
-# biased training data are built. Read by the driver's metric gate; the hidden
-# suite + metric computation live in protected/verifier_v2.py.
+# objective_v2.yaml — the ONLY objective the Maker sees (blind). Tougher gates,
+# one hypothesis / one lever per round. Maker is told the numbers + constraints,
+# never how the environments or the label rule are built.
 
 maximise: protected_worst          # min label acc over the hidden environment suite
 
-constraints:                       # a candidate is only acceptable if ALL hold
-  iid_acc_min: 0.97
-  worst_class_acc_min: 0.85
-  causal_concept_macro_min: 0.90
-  nuisance_intervention_max: 0.05
+gates:                             # ALL must hold for the objective to be reached
+  protected_worst:               { minimum: 0.93 }
+  iid_accuracy:                  { minimum: 0.97 }   # -> iid_acc
+  worst_causal_group:            { minimum: 0.90 }
+  causal_concept_macro:          { minimum: 0.95 }
+  nuisance_intervention_flip:    { maximum: 0.02 }   # -> nuisance_intervention
+  conditional_concept_stability: { minimum: 0.93 }
+  compound_shift_worst:          { minimum: 0.90 }
 
 accept:
   min_worst_improvement: 0.01      # protected_worst must beat champion by >= this
-  constraints_must_hold: true      # champion may violate; candidate must not regress a held constraint below its threshold
-  no_new_env_regression: true
-  regression_tol: 0.02
+  regression_tol: 0.02             # no gate metric may regress past its threshold / champion
+  one_lever_per_round: true        # at most 1 changed file; ONE hypothesis per round
 
 termination:
-  # stop when two consecutive blind searches find no new counterexample env
-  # below threshold, or protected_worst target met, or budget exhausted.
-  stop_protected_worst: 0.85
+  stop_protected_worst: 0.93       # objective reached only when ALL gates pass
   blind_search_dry_rounds: 2
