@@ -146,15 +146,66 @@ here — see **[docs/HIDDEN_BENCHMARK.md](docs/HIDDEN_BENCHMARK.md)** for the fu
 construction (the four biases, the non-separable target, the nine hidden
 environments, and the seven gates).
 
-## Running a round
+## Quickstart — run a round yourself
+
+**0 · Prerequisites**
 
 ```bash
-# environment: conda env with torch (CUDA) + h5py; loop-engineering CLIs via npm
-python protected/loop_driver.py          # loop status
-# then drive it with the /loop skill in Claude Code:
-#   /loop /round      → autonomous, self-paced until objective / budget / stall
-npx @cobusgreyling/loop-audit .          # loop-readiness score
+# python (GPU recommended — an A30 trains a round in ~2 min)
+conda create -n conceptguard python=3.10 -y && conda activate conceptguard
+pip install torch --index-url https://download.pytorch.org/whl/cu121   # match your CUDA
+pip install h5py numpy pandas scikit-learn matplotlib tqdm pyyaml
+# node >= 18 for the loop-engineering CLIs (loop-worktree / loop-gate / loop-context / loop-audit)
+npm install                                                            # uses the repo's package.json
 ```
+
+**1 · Get the data & build the protected foundation** (one-time)
+
+```bash
+wget -O data/3dshapes.h5 https://storage.googleapis.com/3d-shapes/3dshapes.h5   # ~255 MB
+python protected/build_splits.py        # locked identity splits + v1 biased training set
+python protected/leakage_tests.py       # sanity: 5/5 pass (no split leakage; shortcut is real)
+python bootstrap_round0.py              # trains the v1 baseline = Round-0 champion
+python protected/loop_driver.py         # -> loop status (round, champion metrics, budget)
+```
+
+**2 · Run one round.** A round is: `begin_round()` opens an isolated git worktree
+at the champion → a **Maker** edits `workspace/` and trains one candidate in it →
+`finalize_round()` independently verifies, applies the gates, and accepts (new
+champion) / rejects (rollback) / escalates.
+
+The Maker is a real **LLM sub-agent** (it reads `skills/MAKER.md`). Inside
+**Claude Code** the whole loop is one command:
+
+```
+/loop /round        # autonomous, self-paced until the objective, budget, or a no-progress stall
+```
+
+To drive the mechanics yourself (any agent, or by hand):
+
+```bash
+# open the round -> prints the worktree path + where to save the candidate checkpoint
+python -c "import sys,json;sys.path.insert(0,'protected');import loop_driver as D;print(json.dumps(D.begin_round()))"
+#   ... act in that worktree: edit workspace/ (or tools/), train ONE candidate to candidate_ckpt ...
+# then verify + gate + accept/reject:
+python -c "import sys,json;sys.path.insert(0,'protected');import loop_driver as D; \
+  ri=<paste round_info>; rep={'hypothesis':'...','action':'...','candidate_ckpt':ri['candidate_ckpt']}; \
+  print(json.dumps(D.finalize_round(ri, candidate_ckpt=ri['candidate_ckpt'], maker_report=rep)))"
+npx @cobusgreyling/loop-audit .         # loop-readiness score
+```
+
+**3 · The blind v2 benchmark** (four biases, hidden grader, seven gates):
+
+```bash
+python protected/build_biased_v2.py     # builds the hidden benchmark (see docs/HIDDEN_BENCHMARK.md)
+# driver: protected/loop_driver_v2.py ; graded by verifier_v2 + objective_v2.yaml ; state in state/state_v2.json
+```
+During a real run the generator/grader are kept **out of the Maker's worktree**
+(git-ignored) so the discovery is genuinely blind.
+
+**Per-round results** land in `loop-run-log.md` (one JSON block/round), the
+hash-chained `ledger/research_ledger*.jsonl`, `STATE.md`, and one git tag per
+accepted champion (`git log v2 --oneline`, `git tag`).
 
 ---
 
