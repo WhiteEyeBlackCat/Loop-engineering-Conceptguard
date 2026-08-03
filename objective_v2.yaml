@@ -1,0 +1,24 @@
+# objective_v2.yaml — the ONLY objective the Maker sees for benchmark v2.
+# It is told the numbers and the constraints, NOT how the environments or the
+# biased training data are built. Read by the driver's metric gate; the hidden
+# suite + metric computation live in protected/verifier_v2.py.
+
+maximise: protected_worst          # min label acc over the hidden environment suite
+
+constraints:                       # a candidate is only acceptable if ALL hold
+  iid_acc_min: 0.97
+  worst_class_acc_min: 0.85
+  causal_concept_macro_min: 0.90
+  nuisance_intervention_max: 0.05
+
+accept:
+  min_worst_improvement: 0.01      # protected_worst must beat champion by >= this
+  constraints_must_hold: true      # champion may violate; candidate must not regress a held constraint below its threshold
+  no_new_env_regression: true
+  regression_tol: 0.02
+
+termination:
+  # stop when two consecutive blind searches find no new counterexample env
+  # below threshold, or protected_worst target met, or budget exhausted.
+  stop_protected_worst: 0.85
+  blind_search_dry_rounds: 2

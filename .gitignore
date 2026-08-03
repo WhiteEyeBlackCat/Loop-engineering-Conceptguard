@@ -22,3 +22,8 @@ STATE.md
 ledger/loop-ledger.json
 node_modules/
 package-lock.json
+
+# --- hidden benchmark v2 internals (answer key — never reaches Maker worktrees) ---
+protected/build_biased_v2.py
+protected/verifier_v2.py
+protected/benchmark_v2_manifest.json
