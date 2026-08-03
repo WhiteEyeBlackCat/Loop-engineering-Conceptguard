@@ -27,3 +27,7 @@ package-lock.json
 protected/build_biased_v2.py
 protected/verifier_v2.py
 protected/benchmark_v2_manifest.json
+protected/verifier_v2.py already listed above
+protected/_verify_candidate_v2.py
+protected/loop_driver_v2.py
+protected/metric_gate_v2.py
