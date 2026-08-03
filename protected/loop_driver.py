@@ -99,6 +99,10 @@ def begin_round():
     run_id = f"round{rnd}"
     champion_commit = st["champion_commit"]
     _tool("loop-worktree", "cleanup", "--status", "rejected,escalated,merged", "--force")
+    # clear any stale worktree/branch for this run id (e.g. from an aborted round)
+    _git("worktree", "remove", "--force", str(WT_DIR / run_id), check=False)
+    _git("worktree", "prune", check=False)
+    _git("branch", "-D", f"loop/{run_id}", check=False)
     _tool("loop-worktree", "create", "--run-id", run_id, "--pattern", "conceptguard",
           "--base", champion_commit, check=True)
     wt = WT_DIR / run_id
